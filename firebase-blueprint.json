@@ -1,0 +1,218 @@
+{
+  "entities": {
+    "WallPost": {
+      "title": "WallPost",
+      "description": "An anonymous supportive post shared on Aura's Wall. Contains no real names, emails, or account identifiers.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the author (never displayed publicly; used only for deletion ownership)."
+        },
+        "alias": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "description": "Random anonymous nature alias such as Quiet Fern."
+        },
+        "topic": {
+          "type": "string",
+          "enum": [
+            "Family",
+            "Loneliness",
+            "Work and studies",
+            "Relationships",
+            "Anger",
+            "Sleep",
+            "Grief",
+            "Just venting"
+          ],
+          "description": "Support topic category for the post."
+        },
+        "seeking": {
+          "type": "string",
+          "enum": [
+            "Just read it",
+            "I'd like advice",
+            "Has anyone been through this?"
+          ],
+          "description": "What the writer would like back from readers."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 800,
+          "description": "The post message after local safety checks block contact details, links, handles, and crisis terms."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["visible", "hidden"],
+          "description": "Visibility status. Automatically moves to hidden when reportCount reaches 3."
+        },
+        "reactionCounts": {
+          "type": "object",
+          "description": "Fixed supportive reaction totals: been_there, warmth, listening, not_alone."
+        },
+        "replyCount": {
+          "type": "number",
+          "description": "Count of replies on this post."
+        },
+        "reportCount": {
+          "type": "number",
+          "description": "Count of unique reports submitted against this post."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the post was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the post was last updated."
+        }
+      },
+      "required": [
+        "authorId",
+        "alias",
+        "topic",
+        "seeking",
+        "text",
+        "status",
+        "reactionCounts",
+        "replyCount",
+        "reportCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WallReply": {
+      "title": "WallReply",
+      "description": "An anonymous supportive reply under a Wall post.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the reply author."
+        },
+        "alias": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "description": "Random anonymous nature alias for the replier."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500,
+          "description": "Reply body after local safety checks."
+        },
+        "beenThereCount": {
+          "type": "number",
+          "description": "Count of unique Been there endorsements on this reply."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the reply was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the reply was last updated."
+        }
+      },
+      "required": ["authorId", "alias", "text", "beenThereCount", "createdAt", "updatedAt"]
+    },
+    "WallReaction": {
+      "title": "WallReaction",
+      "description": "A user's single fixed supportive reaction on a Wall post (doc ID is user UID).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["been_there", "warmth", "listening", "not_alone"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "kind", "createdAt"]
+    },
+    "WallReport": {
+      "title": "WallReport",
+      "description": "A user's unique report against a Wall post (doc ID is user UID). Three reports hide the post.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["unsafe", "personal_info", "unkind", "spam"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "reason", "createdAt"]
+    },
+    "ReplyBeenThere": {
+      "title": "ReplyBeenThere",
+      "description": "A user's unique Been there mark on a reply (doc ID is user UID).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/wallPosts/{postId}": {
+      "schema": { "$ref": "#/entities/WallPost" },
+      "description": "Anonymous supportive community posts shown on Aura's Wall."
+    },
+    "/wallPosts/{postId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/WallReply" },
+      "description": "Supportive anonymous replies under a visible Wall post."
+    },
+    "/wallPosts/{postId}/reactions/{userId}": {
+      "schema": { "$ref": "#/entities/WallReaction" },
+      "description": "Per-user reaction state synced atomically with parent post reactionCounts."
+    },
+    "/wallPosts/{postId}/reports/{userId}": {
+      "schema": { "$ref": "#/entities/WallReport" },
+      "description": "Per-user report record synced atomically with parent post reportCount and auto-hide threshold (3)."
+    },
+    "/wallPosts/{postId}/replies/{replyId}/beenThere/{userId}": {
+      "schema": { "$ref": "#/entities/ReplyBeenThere" },
+      "description": "Per-user Been there endorsement synced atomically with reply beenThereCount."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Aura",
+  "description": "A private, offline-ready mental wellbeing space for adults in India to settle down, journal, prepare for therapy, and reflect with an honest, sympathetic voice.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

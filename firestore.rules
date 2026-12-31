@@ -1,0 +1,429 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email is string &&
+          request.auth.token.email.lower() == 'kritikarag.kr@gmail.com')
+      );
+    }
+
+    function isValidAlias(alias) {
+      return alias is string && alias.size() >= 3 && alias.size() <= 32;
+    }
+
+    function isValidTopic(topic) {
+      return topic in [
+        'Family',
+        'Loneliness',
+        'Work and studies',
+        'Relationships',
+        'Anger',
+        'Sleep',
+        'Grief',
+        'Just venting'
+      ];
+    }
+
+    function isValidSeeking(seeking) {
+      return seeking in [
+        'Just read it',
+        'I\'d like advice',
+        'Has anyone been through this?'
+      ];
+    }
+
+    function isValidReactionKind(kind) {
+      return kind in ['been_there', 'warmth', 'listening', 'not_alone'];
+    }
+
+    function isValidReportReason(reason) {
+      return reason in ['unsafe', 'personal_info', 'unkind', 'spam'];
+    }
+
+    function isValidReactionCounts(rc) {
+      return rc is map &&
+        rc.keys().hasAll(['been_there', 'warmth', 'listening', 'not_alone']) &&
+        rc.keys().hasOnly(['been_there', 'warmth', 'listening', 'not_alone']) &&
+        rc.been_there is int && rc.been_there >= 0 && rc.been_there <= 1000000 &&
+        rc.warmth is int && rc.warmth >= 0 && rc.warmth <= 1000000 &&
+        rc.listening is int && rc.listening >= 0 && rc.listening <= 1000000 &&
+        rc.not_alone is int && rc.not_alone >= 0 && rc.not_alone <= 1000000;
+    }
+
+    function reactionSum(rc) {
+      return rc.been_there + rc.warmth + rc.listening + rc.not_alone;
+    }
+
+    function deltaFor(kind, nextRc, prevRc) {
+      return nextRc[kind] - prevRc[kind];
+    }
+
+    // --- Validation Blueprints (called on BOTH create & update) ---
+    function isValidWallPost(data) {
+      return data.keys().hasAll([
+          'authorId', 'alias', 'topic', 'seeking', 'text',
+          'status', 'reactionCounts', 'replyCount', 'reportCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'authorId', 'alias', 'topic', 'seeking', 'text',
+          'status', 'reactionCounts', 'replyCount', 'reportCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.authorId) &&
+        isValidAlias(data.alias) &&
+        isValidTopic(data.topic) &&
+        isValidSeeking(data.seeking) &&
+        data.text is string && data.text.size() >= 8 && data.text.size() <= 800 &&
+        data.status in ['visible', 'hidden'] &&
+        isValidReactionCounts(data.reactionCounts) &&
+        data.replyCount is int && data.replyCount >= 0 && data.replyCount <= 100000 &&
+        data.reportCount is int && data.reportCount >= 0 && data.reportCount <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWallReply(data) {
+      return data.keys().hasAll([
+          'authorId', 'alias', 'text', 'beenThereCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'authorId', 'alias', 'text', 'beenThereCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.authorId) &&
+        isValidAlias(data.alias) &&
+        data.text is string && data.text.size() >= 2 && data.text.size() <= 500 &&
+        data.beenThereCount is int && data.beenThereCount >= 0 && data.beenThereCount <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEmoji(emoji) {
+      return emoji is string &&
+        emoji.size() >= 1 &&
+        emoji.size() <= 32 &&
+        !emoji.matches('.*[a-zA-Z0-9\\s@/:._-].*');
+    }
+
+    function isValidWallReaction(data) {
+      return data.keys().hasAll(['userId', 'emoji', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'emoji', 'createdAt']) &&
+        isValidId(data.userId) &&
+        isValidEmoji(data.emoji) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidWallReport(data) {
+      return data.keys().hasAll(['userId', 'reason', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'reason', 'createdAt']) &&
+        isValidId(data.userId) &&
+        isValidReportReason(data.reason) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReplyBeenThere(data) {
+      return data.keys().hasAll(['userId', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'createdAt']) &&
+        isValidId(data.userId) &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Action Helpers for WallPost Updates ---
+    function isPostImmutableUnchanged() {
+      return incoming().authorId == existing().authorId &&
+        incoming().alias == existing().alias &&
+        incoming().topic == existing().topic &&
+        incoming().seeking == existing().seeking &&
+        incoming().text == existing().text &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+    }
+
+    // Mathematically exact reaction transition verified against reactions/{uid}
+    function isExactReactionTransition(postId) {
+      let rxnPath = /databases/$(database)/documents/wallPosts/$(postId)/reactions/$(request.auth.uid);
+      let nextRc = incoming().reactionCounts;
+      let prevRc = existing().reactionCounts;
+      let hadBefore = exists(rxnPath);
+      let hasAfter = existsAfter(rxnPath);
+      let sumDelta = reactionSum(nextRc) - reactionSum(prevRc);
+      return (
+        // Create new reaction
+        (!hadBefore && hasAfter &&
+          sumDelta == 1 &&
+          deltaFor(getAfter(rxnPath).data.kind, nextRc, prevRc) == 1 &&
+          (getAfter(rxnPath).data.kind == 'been_there' || nextRc.been_there == prevRc.been_there) &&
+          (getAfter(rxnPath).data.kind == 'warmth' || nextRc.warmth == prevRc.warmth) &&
+          (getAfter(rxnPath).data.kind == 'listening' || nextRc.listening == prevRc.listening) &&
+          (getAfter(rxnPath).data.kind == 'not_alone' || nextRc.not_alone == prevRc.not_alone)) ||
+        // Remove existing reaction
+        (hadBefore && !hasAfter &&
+          sumDelta == -1 &&
+          deltaFor(get(rxnPath).data.kind, nextRc, prevRc) == -1 &&
+          (get(rxnPath).data.kind == 'been_there' || nextRc.been_there == prevRc.been_there) &&
+          (get(rxnPath).data.kind == 'warmth' || nextRc.warmth == prevRc.warmth) &&
+          (get(rxnPath).data.kind == 'listening' || nextRc.listening == prevRc.listening) &&
+          (get(rxnPath).data.kind == 'not_alone' || nextRc.not_alone == prevRc.not_alone)) ||
+        // Switch existing reaction from one kind to another
+        (hadBefore && hasAfter &&
+          get(rxnPath).data.kind != getAfter(rxnPath).data.kind &&
+          sumDelta == 0 &&
+          deltaFor(get(rxnPath).data.kind, nextRc, prevRc) == -1 &&
+          deltaFor(getAfter(rxnPath).data.kind, nextRc, prevRc) == 1)
+      );
+    }
+
+    function isReactAction(postId) {
+      return existing().status == 'visible' &&
+        isPostImmutableUnchanged() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['reactionCounts', 'updatedAt']) &&
+        incoming().status == existing().status &&
+        incoming().replyCount == existing().replyCount &&
+        incoming().reportCount == existing().reportCount &&
+        isExactReactionTransition(postId);
+    }
+
+    function isReplyCountBumpAction() {
+      return existing().status == 'visible' &&
+        isPostImmutableUnchanged() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['replyCount', 'updatedAt']) &&
+        incoming().replyCount == existing().replyCount + 1;
+    }
+
+    function isReportAction(postId) {
+      let reportPath = /databases/$(database)/documents/wallPosts/$(postId)/reports/$(request.auth.uid);
+      let expectedStatus = (existing().reportCount + 1 >= 3) ? 'hidden' : 'visible';
+      return existing().status == 'visible' &&
+        !exists(reportPath) &&
+        existsAfter(reportPath) &&
+        isPostImmutableUnchanged() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'status', 'updatedAt']) &&
+        incoming().reportCount == existing().reportCount + 1 &&
+        incoming().status == expectedStatus;
+    }
+
+    // --- Collection: /wallPosts ---
+    match /wallPosts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && (
+        existing().status == 'visible' ||
+        existing().authorId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().status == 'visible' ||
+        isAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(postId) &&
+        isValidWallPost(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().status == 'visible' &&
+        incoming().replyCount == 0 &&
+        incoming().reportCount == 0 &&
+        incoming().reactionCounts.been_there == 0 &&
+        incoming().reactionCounts.warmth == 0 &&
+        incoming().reactionCounts.listening == 0 &&
+        incoming().reactionCounts.not_alone == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(postId) &&
+        isValidWallPost(incoming()) && (
+          (isAdmin() &&
+            incoming().authorId == existing().authorId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reportCount', 'updatedAt'])) ||
+          isReactAction(postId) ||
+          isReplyCountBumpAction() ||
+          isReportAction(postId)
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(postId) && (
+        existing().authorId == request.auth.uid ||
+        isAdmin()
+      );
+
+      // --- Subcollection: /wallPosts/{postId}/replies ---
+      match /replies/{replyId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(replyId) && (
+          get(/databases/$(database)/documents/wallPosts/$(postId)).data.status == 'visible' ||
+          existing().authorId == request.auth.uid ||
+          isAdmin()
+        );
+
+        allow list: if isSignedIn() && (
+          get(/databases/$(database)/documents/wallPosts/$(postId)).data.status == 'visible' ||
+          isAdmin()
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(postId) &&
+          isValidId(replyId) &&
+          isValidWallReply(incoming()) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().beenThereCount == 0 &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/wallPosts/$(postId)) &&
+          get(/databases/$(database)/documents/wallPosts/$(postId)).data.status == 'visible' &&
+          getAfter(/databases/$(database)/documents/wallPosts/$(postId)).data.replyCount ==
+            get(/databases/$(database)/documents/wallPosts/$(postId)).data.replyCount + 1;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(postId) &&
+          isValidId(replyId) &&
+          isValidWallReply(incoming()) &&
+          get(/databases/$(database)/documents/wallPosts/$(postId)).data.status == 'visible' &&
+          incoming().authorId == existing().authorId &&
+          incoming().alias == existing().alias &&
+          incoming().text == existing().text &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['beenThereCount', 'updatedAt']) &&
+          (
+            (!exists(/databases/$(database)/documents/wallPosts/$(postId)/replies/$(replyId)/beenThere/$(request.auth.uid)) &&
+              existsAfter(/databases/$(database)/documents/wallPosts/$(postId)/replies/$(replyId)/beenThere/$(request.auth.uid)) &&
+              incoming().beenThereCount == existing().beenThereCount + 1) ||
+            (exists(/databases/$(database)/documents/wallPosts/$(postId)/replies/$(replyId)/beenThere/$(request.auth.uid)) &&
+              !existsAfter(/databases/$(database)/documents/wallPosts/$(postId)/replies/$(replyId)/beenThere/$(request.auth.uid)) &&
+              incoming().beenThereCount == existing().beenThereCount - 1)
+          );
+
+        allow delete: if isVerifiedUser() && isValidId(postId) && isValidId(replyId) && (
+          existing().authorId == request.auth.uid ||
+          isAdmin()
+        );
+
+        // --- Subcollection: /wallPosts/{postId}/replies/{replyId}/beenThere ---
+        match /beenThere/{userId} {
+          allow get: if isSignedIn() && isValidId(postId) && isValidId(replyId) && isValidId(userId) &&
+            userId == request.auth.uid;
+
+          allow list: if false;
+
+          allow create: if isVerifiedUser() &&
+            isValidId(postId) &&
+            isValidId(replyId) &&
+            isValidId(userId) &&
+            userId == request.auth.uid &&
+            isValidReplyBeenThere(incoming()) &&
+            incoming().userId == request.auth.uid &&
+            incoming().createdAt == request.time &&
+            exists(/databases/$(database)/documents/wallPosts/$(postId)/replies/$(replyId)) &&
+            getAfter(/databases/$(database)/documents/wallPosts/$(postId)/replies/$(replyId)).data.beenThereCount ==
+              get(/databases/$(database)/documents/wallPosts/$(postId)/replies/$(replyId)).data.beenThereCount + 1;
+
+          allow update: if false;
+
+          allow delete: if isVerifiedUser() &&
+            isValidId(postId) &&
+            isValidId(replyId) &&
+            isValidId(userId) &&
+            userId == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/wallPosts/$(postId)/replies/$(replyId)).data.beenThereCount ==
+              get(/databases/$(database)/documents/wallPosts/$(postId)/replies/$(replyId)).data.beenThereCount - 1;
+        }
+      }
+
+      // --- Subcollection: /wallPosts/{postId}/reactions ---
+      // Each verified user gets exactly 1 document keyed by their UID containing any phone emoji.
+      match /reactions/{userId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(userId) && (
+          userId == request.auth.uid ||
+          get(/databases/$(database)/documents/wallPosts/$(postId)).data.status == 'visible'
+        );
+
+        allow list: if isSignedIn() && isValidId(postId) &&
+          get(/databases/$(database)/documents/wallPosts/$(postId)).data.status == 'visible';
+
+        allow create: if isVerifiedUser() &&
+          isValidId(postId) &&
+          isValidId(userId) &&
+          userId == request.auth.uid &&
+          isValidWallReaction(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/wallPosts/$(postId)).data.status == 'visible';
+
+        allow update: if isVerifiedUser() &&
+          isValidId(postId) &&
+          isValidId(userId) &&
+          userId == request.auth.uid &&
+          isValidWallReaction(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['emoji']) &&
+          get(/databases/$(database)/documents/wallPosts/$(postId)).data.status == 'visible';
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(postId) &&
+          isValidId(userId) &&
+          userId == request.auth.uid &&
+          get(/databases/$(database)/documents/wallPosts/$(postId)).data.status == 'visible';
+      }
+
+      // --- Subcollection: /wallPosts/{postId}/reports ---
+      match /reports/{userId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(userId) && (
+          userId == request.auth.uid || isAdmin()
+        );
+
+        allow list: if isAdmin();
+
+        allow create: if isVerifiedUser() &&
+          isValidId(postId) &&
+          isValidId(userId) &&
+          userId == request.auth.uid &&
+          isValidWallReport(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/wallPosts/$(postId)).data.status == 'visible' &&
+          getAfter(/databases/$(database)/documents/wallPosts/$(postId)).data.reportCount ==
+            get(/databases/$(database)/documents/wallPosts/$(postId)).data.reportCount + 1;
+
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(postId) && isValidId(userId);
+      }
+    }
+
+    // --- Collection: /admins (read-only lookup for RBAC; write via console only) ---
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && adminId == request.auth.uid;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,526 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Fraunces", Georgia, Cambria, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Single unified sunlit, tactile, playful-calm palette */
+:root {
+  --bg: #f5f8f7;
+  --surface: #ffffff;
+  --surface-muted: #ebf2ef;
+  --ink: #162623;
+  --ink-muted: #4a605b;
+  --ink-subtle: #647b75;
+  --border: #d5e2dd;
+  --border-subtle: #e3ece8;
+
+  /* Joyful yet calm accents */
+  --accent: #1c7c6a;
+  --accent-hover: #156354;
+  --accent-soft: #e0f2ed;
+  --accent-ink: #ffffff;
+
+  --amber: #d98a2b;
+  --amber-soft: #fdf2e2;
+  --amber-ink: #6e410d;
+
+  --sky: #4a72d4;
+  --sky-soft: #e8eefc;
+  --sky-ink: #1f3c87;
+
+  --coral: #d66558;
+  --coral-soft: #fcebe8;
+  --coral-ink: #7a2920;
+
+  --plum: #7b61b8;
+  --plum-soft: #f0ebf9;
+
+  --warn-bg: #fdf2e2;
+  --warn-ink: #6e410d;
+  --warn-border: #edd3ad;
+  --crisis-bg: #fcebe8;
+  --crisis-ink: #7a2920;
+  --crisis-border: #ecc3bc;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background:
+      radial-gradient(circle at 12% 8%, rgba(224, 242, 237, 0.72) 0%, transparent 42%),
+      radial-gradient(circle at 88% 12%, rgba(253, 242, 226, 0.65) 0%, transparent 38%),
+      radial-gradient(circle at 80% 88%, rgba(232, 238, 252, 0.55) 0%, transparent 40%),
+      var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button, a, input, textarea, select {
+    outline-color: var(--accent);
+  }
+}
+
+/* Tactile playful card with crisp subtle elevation */
+.aura-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.5rem;
+  box-shadow: 0 6px 24px -10px rgba(22, 38, 35, 0.08), 0 1px 2px rgba(22, 38, 35, 0.03);
+}
+
+.aura-card-interactive {
+  background-color: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.5rem;
+  box-shadow: 0 6px 24px -10px rgba(22, 38, 35, 0.08), 0 1px 2px rgba(22, 38, 35, 0.03);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, border-color 180ms ease;
+}
+.aura-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px -12px rgba(22, 38, 35, 0.13);
+  border-color: var(--border);
+}
+
+.aura-card-muted {
+  background-color: var(--surface-muted);
+  border-radius: 1.125rem;
+}
+
+.aura-btn-press {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, box-shadow 150ms ease;
+}
+.aura-btn-press:active {
+  transform: scale(0.96);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* 3D Flip Card utility */
+.flip-scene {
+  perspective: 1100px;
+}
+.flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-back {
+  transform: rotateY(180deg);
+}
+
+/* Playful gentle float & breathing animations (compositor-only) */
+@keyframes aura-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes aura-pop-out {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  40% {
+    transform: scale(1.18);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+}
+
+@keyframes aura-dissolve {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.96);
+    filter: blur(6px);
+  }
+}
+
+@keyframes aura-leaf-drift {
+  0% {
+    transform: translateX(-110%) translateY(0px) rotate(-6deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    transform: translateX(40%) translateY(-10px) rotate(4deg);
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(180%) translateY(6px) rotate(-4deg);
+    opacity: 0;
+  }
+}
+
+@keyframes aura-ripple {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+@keyframes aura-bubble-bob {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) scale(1, 1);
+  }
+  33% {
+    transform: translateY(-7px) translateX(3px) scale(1.02, 0.98);
+  }
+  66% {
+    transform: translateY(-3px) translateX(-3px) scale(0.98, 1.02);
+  }
+}
+
+@keyframes aura-bubble-burst {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  35% {
+    transform: scale(1.22);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes aura-pop-ring {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes aura-droplet {
+  0% {
+    transform: translate(-50%, -50%) rotate(var(--ang, 0deg)) translateY(-38px) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(var(--ang, 0deg)) translateY(-76px) scale(0.2);
+    opacity: 0;
+  }
+}
+
+.aura-float {
+  animation: aura-float 4.5s ease-in-out infinite;
+}
+
+.aura-bubble-bob {
+  animation: aura-bubble-bob var(--bob-dur, 4.8s) ease-in-out infinite;
+}
+
+.aura-bubble-shell {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+}
+.aura-bubble-shell:hover {
+  transform: scale(1.06);
+}
+.aura-bubble-shell:active {
+  transform: scale(0.94);
+}
+
+.aura-bubble-burst {
+  animation: aura-bubble-burst 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.aura-pop-ring {
+  animation: aura-pop-ring 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.aura-droplet {
+  animation: aura-droplet 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.aura-pop-out {
+  animation: aura-pop-out 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.aura-dissolve {
+  animation: aura-dissolve 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.aura-leaf-drift {
+  animation: aura-leaf-drift 11s linear forwards;
+}
+
+.aura-ripple {
+  animation: aura-ripple 2.4s ease-out infinite;
+}
+
+/* Interactive Mood Orb playful animations */
+@keyframes aura-orb-boop {
+  0% {
+    transform: scale(1, 1) rotate(0deg);
+  }
+  20% {
+    transform: scale(1.18, 0.84) rotate(-5deg);
+  }
+  42% {
+    transform: scale(0.9, 1.13) rotate(4deg);
+  }
+  65% {
+    transform: scale(1.06, 0.95) rotate(-2deg);
+  }
+  84% {
+    transform: scale(0.98, 1.02) rotate(1deg);
+  }
+  100% {
+    transform: scale(1, 1) rotate(0deg);
+  }
+}
+
+@keyframes aura-orb-ring {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1.68);
+    opacity: 0;
+  }
+}
+
+@keyframes aura-orb-spark {
+  0% {
+    transform: translate(-50%, -50%) rotate(var(--ang, 0deg)) translateY(-34px) scale(0.4);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--ang, 0deg)) translateY(-48px) scale(1.05);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(var(--ang, 0deg)) translateY(-78px) scale(0.15);
+    opacity: 0;
+  }
+}
+
+@keyframes aura-orb-blink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes aura-orb-rain {
+  0% {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}
+
+@keyframes aura-orb-halo {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.09);
+    opacity: 0.95;
+  }
+}
+
+@keyframes aura-quip-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.aura-orb-boop {
+  animation: aura-orb-boop 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.aura-orb-ring {
+  animation: aura-orb-ring 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.aura-orb-spark {
+  animation: aura-orb-spark 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.aura-orb-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: aura-orb-blink 4.8s ease-in-out infinite;
+}
+
+.aura-orb-rain {
+  animation: aura-orb-rain 1.7s ease-in infinite;
+}
+
+.aura-orb-halo {
+  animation: aura-orb-halo 3.8s ease-in-out infinite;
+}
+
+.aura-quip-in {
+  animation: aura-quip-in 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.aura-mood-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 12px;
+  border-radius: 9999px;
+  outline: none;
+}
+.aura-mood-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3.5px solid var(--mood-color, var(--accent));
+  box-shadow: 0 4px 12px -2px rgba(22, 38, 35, 0.25);
+  cursor: grab;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
+}
+.aura-mood-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.16);
+}
+.aura-mood-slider::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.06);
+}
+.aura-mood-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3.5px solid var(--mood-color, var(--accent));
+  box-shadow: 0 4px 12px -2px rgba(22, 38, 35, 0.25);
+  cursor: grab;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.aura-mood-slider::-moz-range-thumb:hover {
+  transform: scale(1.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-float,
+  .aura-bubble-bob,
+  .aura-ripple,
+  .aura-leaf-drift,
+  .aura-orb-blink,
+  .aura-orb-rain,
+  .aura-orb-halo,
+  .aura-orb-boop,
+  .aura-orb-ring,
+  .aura-orb-spark,
+  .aura-quip-in {
+    animation: none !important;
+  }
+  .flip-inner {
+    transition: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.still-screen *,
+.still-screen *::before,
+.still-screen *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .aura-card {
+    border: 1px solid #d4d4d4 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}
